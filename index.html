@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D&D Personality Type Calculator</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; max-width: 560px; margin: 40px auto; padding: 0 24px; background: #fff; color: #1a1a1a; }
+  h1 { font-size: 20px; font-weight: 600; margin: 0 0 24px; }
+  .section-label { font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: 0.06em; margin: 0 0 12px; }
+  .row { display: grid; grid-template-columns: 120px 1fr 48px; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .row-label { font-size: 15px; font-weight: 500; }
+  input[type=range] { width: 100%; }
+  .badge { font-size: 13px; font-weight: 500; padding: 3px 8px; border-radius: 6px; text-align: center; border: 1px solid #ddd; white-space: nowrap; min-width: 48px; box-sizing: border-box; background: #f5f3ee; color: #555; }
+  .badge.high { background: #e1f5ee; color: #0f6e56; border-color: #5dcaa5; }
+  .badge.low  { background: #faece7; color: #993c1d; border-color: #f0997b; }
+  .badge.mid  { background: #f1efea; color: #555;    border-color: #ccc; }
+  .three-track { position: relative; width: 100%; height: 6px; background: #ddd; border-radius: 3px; cursor: pointer; user-select: none; }
+  .three-thumb { position: absolute; top: 50%; width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 2px solid #666; transform: translate(-50%, -50%); cursor: grab; transition: left 0.1s; box-shadow: 0 1px 4px rgba(0,0,0,0.2); }
+  .three-thumb:active { cursor: grabbing; }
+  hr { border: none; border-top: 1px solid #eee; margin: 20px 0; }
+  .result-card { background: #fafafa; border: 1px solid #e0e0e0; border-radius: 10px; padding: 20px; margin-top: 4px; }
+  .result-name { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+  .result-sub  { font-size: 13px; color: #777; margin: 0 0 12px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .pill { font-size: 12px; padding: 3px 10px; border-radius: 99px; border: 1px solid #ddd; color: #666; background: #f4f4f4; }
+  .pill.open           { background:#e6f1fb; color:#185fa5; border-color:#85b7eb; }
+  .pill.reserved       { background:#f1efea; color:#555;    border-color:#ccc; }
+  .pill.conscientious  { background:#e1f5ee; color:#0f6e56; border-color:#5dcaa5; }
+  .pill.unconscientious{ background:#faeeda; color:#854f0b; border-color:#ef9f27; }
+  .pill.extroverted    { background:#faeeda; color:#854f0b; border-color:#ef9f27; }
+  .pill.introverted    { background:#eeedfe; color:#3c3489; border-color:#afa9ec; }
+  .pill.agreeable      { background:#eaf3de; color:#3b6d11; border-color:#97c459; }
+  .pill.disagreeable   { background:#fcebeb; color:#a32d2d; border-color:#f09595; }
+  .pill.stable         { background:#e1f5ee; color:#0f6e56; border-color:#5dcaa5; }
+  .pill.neurotic       { background:#fbeaf0; color:#993556; border-color:#ed93b1; }
+  .pill.neutral        { background:#f1efea; color:#555;    border-color:#ccc; }
+  .multi-list { margin: 8px 0 0; padding-left: 1.2rem; font-size: 14px; }
+  .note { font-size: 13px; color: #999; font-style: italic; margin-top: 8px; }
+</style>
+</head>
+<body>
+
+<h1>D&D Personality Type</h1>
+
+<p class="section-label">Ability scores</p>
+<div class="row">
+  <span class="row-label">Intelligence</span>
+  <input type="range" min="1" max="20" step="1" value="10" id="sl-int">
+  <span class="badge mid" id="b-int">10</span>
+</div>
+<div class="row">
+  <span class="row-label">Wisdom</span>
+  <input type="range" min="1" max="20" step="1" value="10" id="sl-wis">
+  <span class="badge mid" id="b-wis">10</span>
+</div>
+<div class="row">
+  <span class="row-label">Charisma</span>
+  <input type="range" min="1" max="20" step="1" value="10" id="sl-cha">
+  <span class="badge mid" id="b-cha">10</span>
+</div>
+
+<hr>
+<p class="section-label">Alignment</p>
+
+<div class="row">
+  <span class="row-label">Philosophy</span>
+  <div class="three-track" id="order-track"><div class="three-thumb" id="order-thumb" style="left:50%"></div></div>
+  <span class="badge mid" id="b-order">N</span>
+</div>
+<div class="row">
+  <span class="row-label">Morality</span>
+  <div class="three-track" id="moral-track"><div class="three-thumb" id="moral-thumb" style="left:50%"></div></div>
+  <span class="badge mid" id="b-moral">N</span>
+</div>
+
+<hr>
+<div id="result-area"></div>
+
+<script>
+const state = { int:10, wis:10, cha:10, moral:'neutral', order:'neutral' };
+
+const TYPES = {
+  "Open|Conscientious|Extroverted|Agreeable|Stable":"The Charismatic Innovator",
+  "Open|Conscientious|Extroverted|Agreeable|Neurotic":"The Driven Diplomat",
+  "Open|Conscientious|Extroverted|Disagreeable|Stable":"The Bold Strategist",
+  "Open|Conscientious|Extroverted|Disagreeable|Neurotic":"The Ambitious Reformer",
+  "Open|Conscientious|Introverted|Agreeable|Stable":"The Creative Guardian",
+  "Open|Conscientious|Introverted|Agreeable|Neurotic":"The Reflective Visionary",
+  "Open|Conscientious|Introverted|Disagreeable|Stable":"The Independent Thinker",
+  "Open|Conscientious|Introverted|Disagreeable|Neurotic":"The Insightful Critic",
+  "Open|Unconscientious|Extroverted|Agreeable|Stable":"The Adventurous Mediator",
+  "Open|Unconscientious|Extroverted|Agreeable|Neurotic":"The Expressive Idealist",
+  "Open|Unconscientious|Extroverted|Disagreeable|Stable":"The Unconventional Leader",
+  "Open|Unconscientious|Extroverted|Disagreeable|Neurotic":"The Dynamic Maverick",
+  "Open|Unconscientious|Introverted|Agreeable|Stable":"The Philosophical Explorer",
+  "Open|Unconscientious|Introverted|Agreeable|Neurotic":"The Intuitive Creator",
+  "Open|Unconscientious|Introverted|Disagreeable|Stable":"The Original Skeptic",
+  "Open|Unconscientious|Introverted|Disagreeable|Neurotic":"The Eccentric Genius",
+  "Reserved|Conscientious|Extroverted|Agreeable|Stable":"The Diligent Organizer",
+  "Reserved|Conscientious|Extroverted|Agreeable|Neurotic":"The Cautious Planner",
+  "Reserved|Conscientious|Extroverted|Disagreeable|Stable":"The Assertive Professional",
+  "Reserved|Conscientious|Extroverted|Disagreeable|Neurotic":"The Tactical Operator",
+  "Reserved|Conscientious|Introverted|Agreeable|Stable":"The Methodical Analyst",
+  "Reserved|Conscientious|Introverted|Agreeable|Neurotic":"The Prudent Scholar",
+  "Reserved|Conscientious|Introverted|Disagreeable|Stable":"The Strategic Mastermind",
+  "Reserved|Conscientious|Introverted|Disagreeable|Neurotic":"The Calculating Realist",
+  "Reserved|Unconscientious|Extroverted|Agreeable|Stable":"The Social Innovator",
+  "Reserved|Unconscientious|Extroverted|Agreeable|Neurotic":"The Flexible Connector",
+  "Reserved|Unconscientious|Extroverted|Disagreeable|Stable":"The Steadfast Maverick",
+  "Reserved|Unconscientious|Extroverted|Disagreeable|Neurotic":"The Impulsive Strategist",
+  "Reserved|Unconscientious|Introverted|Agreeable|Stable":"The Quiet Visionary",
+  "Reserved|Unconscientious|Introverted|Agreeable|Neurotic":"The Thoughtful Dreamer",
+  "Reserved|Unconscientious|Introverted|Disagreeable|Stable":"The Independent Analyst",
+  "Reserved|Unconscientious|Introverted|Disagreeable|Neurotic":"The Critical Innovator",
+};
+
+function classifyInt(v)  { return v===10?null:(v>10?'Open':'Reserved'); }
+function classifyWis(v)  { return v===10?null:(v>10?'Stable':'Neurotic'); }
+function classiyCha(v)   { return v===10?null:(v>10?'Extroverted':'Introverted'); }
+function classifyMoral(v){ return v==='neutral'?null:(v==='good'?'Agreeable':'Disagreeable'); }
+function classifyOrder(v){ return v==='neutral'?null:(v==='law'?'Conscientious':'Unconscientious'); }
+
+function alignmentName(){
+  const mv=state.moral, ov=state.order;
+  const m={good:'Good',neutral:'Neutral',evil:'Evil'};
+  const o={law:'Lawful',neutral:'Neutral',chaos:'Chaotic'};
+  if(mv==='neutral'&&ov==='neutral') return 'True Neutral';
+  if(mv==='neutral') return o[ov]+' Neutral';
+  if(ov==='neutral') return 'Neutral '+m[mv];
+  return o[ov]+' '+m[mv];
+}
+
+function expand(v,a,b){ return v===null?[a,b]:[v]; }
+
+function buildCombos(o,c,e,a,n){
+  const Os=expand(o,'Open','Reserved'), Cs=expand(c,'Conscientious','Unconscientious'),
+        Es=expand(e,'Extroverted','Introverted'), As=expand(a,'Agreeable','Disagreeable'),
+        Ns=expand(n,'Stable','Neurotic');
+  const out=[];
+  for(const ov of Os) for(const cv of Cs) for(const ev of Es) for(const av of As) for(const nv of Ns)
+    out.push([ov,cv,ev,av,nv].join('|'));
+  return out;
+}
+
+function pillCls(label){
+  const m={Open:'open',Reserved:'reserved',Conscientious:'conscientious',Unconscientious:'unconscientious',
+    Extroverted:'extroverted',Introverted:'introverted',Agreeable:'agreeable',Disagreeable:'disagreeable',
+    Stable:'stable',Neurotic:'neurotic'};
+  return m[label]||'neutral';
+}
+
+function makePill(label){ return `<span class="pill ${label?pillCls(label):'neutral'}">${label||'Neutral'}</span>`; }
+
+function update(){
+  const o=classifyInt(state.int), c=classifyOrder(state.order),
+        e=classiyCha(state.cha),  a=classifyMoral(state.moral), n=classifyWis(state.wis);
+  const combos=buildCombos(o,c,e,a,n);
+  const matches=[...new Set(combos.map(k=>TYPES[k]).filter(Boolean))];
+  const alignStr=alignmentName();
+  const neutralCount=[o,c,e,a,n].filter(v=>v===null).length;
+  const pillsHtml=[o,c,e,a,n].map(makePill).join('');
+  const area=document.getElementById('result-area');
+
+  if(matches.length===1){
+    area.innerHTML=`<div class="result-card">
+      <p class="result-name">${matches[0]}</p>
+      <p class="result-sub">${alignStr}</p>
+      <div class="pills">${pillsHtml}</div>
+      ${neutralCount?`<p class="note">Neutral in ${neutralCount} trait${neutralCount>1?'s':''} — could lean either way.</p>`:''}
+    </div>`;
+  } else {
+    area.innerHTML=`<div class="result-card">
+      <p class="result-name" style="font-size:17px;">Multiple possible types</p>
+      <p class="result-sub">${alignStr}</p>
+      <div class="pills">${pillsHtml}</div>
+      <ul class="multi-list">${matches.map(m=>`<li>${m}</li>`).join('')}</ul>
+      <p class="note">Adjust ability scores away from 10 to narrow it down.</p>
+    </div>`;
+  }
+}
+
+// Standard sliders
+function initSlider(id, setter){
+  const sl=document.getElementById('sl-'+id);
+  const bEl=document.getElementById('b-'+id);
+  sl.addEventListener('input', function(){
+    const v=+this.value;
+    setter(v);
+    bEl.textContent=v;
+    bEl.className='badge '+(v===10?'mid':v>10?'high':'low');
+    update();
+  });
+}
+initSlider('int', v=>state.int=v);
+initSlider('wis', v=>state.wis=v);
+initSlider('cha', v=>state.cha=v);
+
+// Three-position sliders — click or drag, fully self-contained
+function initThreeSlider(trackId, thumbId, badgeId, stateKey, leftVal, leftLabel, leftCls, rightVal, rightLabel, rightCls){
+  const track = document.getElementById(trackId);
+  const thumb = document.getElementById(thumbId);
+  const badge = document.getElementById(badgeId);
+
+  const stops  = [0, 50, 100];
+  const vals   = [leftVal, 'neutral', rightVal];
+  const labels = [leftLabel, 'N', rightLabel];
+  const classes= [leftCls, 'mid', rightCls];
+
+  function pctFrom(clientX){
+    const rect = track.getBoundingClientRect();
+    return Math.max(0, Math.min(100, (clientX - rect.left) / rect.width * 100));
+  }
+
+  function snapTo(pct){
+    const idx = stops.map(s=>Math.abs(s-pct)).reduce((mi,d,i,arr)=>d<arr[mi]?i:mi, 0);
+    thumb.style.left = stops[idx] + '%';
+    state[stateKey]  = vals[idx];
+    badge.className  = 'badge ' + classes[idx];
+    badge.textContent= labels[idx];
+    update();
+  }
+
+  // Click on track
+  track.addEventListener('mousedown', function(e){
+    e.preventDefault();
+    snapTo(pctFrom(e.clientX));
+
+    function onMove(e){ snapTo(pctFrom(e.clientX)); }
+    function onUp(){ document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); }
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  });
+
+  // Touch
+  track.addEventListener('touchstart', function(e){
+    snapTo(pctFrom(e.touches[0].clientX));
+
+    function onMove(e){ snapTo(pctFrom(e.touches[0].clientX)); }
+    function onEnd(){ document.removeEventListener('touchmove', onMove); document.removeEventListener('touchend', onEnd); }
+    document.addEventListener('touchmove', onMove, {passive:true});
+    document.addEventListener('touchend', onEnd);
+  }, {passive:true});
+}
+
+initThreeSlider('order-track','order-thumb','b-order','order','law','Lawful','high','chaos','Chaotic','low');
+initThreeSlider('moral-track','moral-thumb','b-moral','moral','good','Good','high','evil','Evil','low');
+
+update();
+</script>
+</body>
+</html>
